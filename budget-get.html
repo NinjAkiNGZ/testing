@@ -1,0 +1,2109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Green Budget Sheet</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js for reports -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- NEW: Bytez.js SDK with ID for load tracking -->
+    <script src="https://cdn.jsdelivr.net/npm/bytez.js@latest/dist/index.global.js" id="bytez-sdk"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0fdf4; /* Light green background */
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #d1fae5; /* Lighter green */
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #10b981; /* Medium green */
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #059669; /* Darker green */
+        }
+        /* Style for the "sheet" table */
+        .sheet-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .sheet-table th, .sheet-table td {
+            border: 1px solid #a7f3d0; /* Light green border */
+            padding: 10px 12px;
+            text-align: left;
+        }
+        .sheet-table th {
+            background-color: #d1fae5; /* Very light green header */
+            color: #065f46; /* Dark green text */
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .sheet-table tbody tr:nth-child(even) {
+            background-color: #ecfdf5; /* Off-white green */
+        }
+        /* Active tab style */
+        .tab-btn.active {
+            border-bottom-color: #10b981; /* Medium green */
+            color: #059669; /* Darker green */
+            font-weight: 600;
+        }
+        /* Analysis bar */
+        .analysis-bar {
+            transition: width 0.3s ease-in-out;
+        }
+        /* Custom modal for alerts */
+        #custom-alert {
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+        /* Doughnut chart */
+        @property --p{
+          syntax: '<number>';
+          inherits: true;
+          initial-value: 0;
+        }
+        #doughnut-chart {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, #d1fae5 0% 100%);
+            transition: --p 1s ease;
+            position: relative;
+            margin: 20px auto;
+        }
+        /* This pseudo-element creates the "hole" in the doughnut */
+        #doughnut-chart::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70%; /* Adjust to make doughnut thicker/thinne r*/
+            height: 70%;
+            background: #f0fdf4; /* Match the analysis content bg */
+            border-radius: 50%;
+            z-index: 1;
+        }
+        #chart-legend {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+        }
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+        /* Loan progress bar */
+        .progress-bar-bg {
+            background-color: #d1fae5;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            background-color: #10b981;
+            height: 16px;
+            border-radius: 8px;
+            transition: width 0.5s ease-in-out;
+        }
+    </style>
+    
+    <!-- Spline Viewer Script -->
+    <script type="module" src="https://unpkg.com/@splinetool/viewer@1.0.0/build/spline-viewer.js"></script>
+</head>
+<body class="text-green-900">
+
+    <div class="min-h-screen p-4 md:p-8">
+        <div class="max-w-7xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden">
+            
+            <!-- Header -->
+            <header class="bg-green-800 p-4 text-white flex justify-between items-center">
+                <h1 class="text-2xl font-bold">My Budget Sheet</h1>
+                <div class="text-sm">
+                    <span id="current-month"></span>
+                </div>
+            </header>
+
+            
+            <!-- Tab Navigation -->
+            <nav class="flex flex-wrap border-b border-gray-200 bg-green-50">
+                <button class="tab-btn active py-3 px-6 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-green-700" data-tab="tracker">
+                    Tracker
+                </button>
+                <button class="tab-btn py-3 px-6 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-green-700" data-tab="analysis">
+                    Analysis
+                </button>
+                <button class="tab-btn py-3 px-6 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-green-700" data-tab="buylist">
+                    Buy List
+                </button>
+                <button class="tab-btn py-3 px-6 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-green-700" data-tab="loantracker">
+                    Loan Tracker
+                </button>
+                <button class="tab-btn py-3 px-6 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-green-700" data-tab="dailyview">
+                    Daily View
+                </button>
+                <button class="tab-btn py-3 px-6 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-green-700" data-tab="monthlybills">
+                    Monthly Bills
+                </button>
+                <button class="tab-btn py-3 px-6 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-green-700" data-tab="alltransactions">
+                    Transactions
+                </button>
+                <button class="tab-btn py-3 px-6 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-green-700" data-tab="reports">
+                    Reports
+                </button>
+                <button class="tab-btn py-3 px-6 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-green-700" data-tab="settings">
+                    Settings & Data
+                </button>
+                <button class="tab-btn py-3 px-6 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-green-700" data-tab="aichatbot">
+                    AI Chat Bot
+                </button>
+            </nav>
+
+            
+            <!-- Tab Content -->
+            <main class="p-4 md:p-6">
+
+                
+                <!-- Monthly Tracker Tab -->
+                <div id="tracker" class="tab-content">
+                    
+                    <!-- Summary Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                        <div class="bg-green-100 p-4 rounded-lg shadow">
+                            <label for="bank-balance" class="block text-sm font-medium text-green-800">Bank Balance (₹)</label>
+                            <input type="number" id="bank-balance" placeholder="0.00" class="w-full mt-1 p-2 rounded border border-green-300 focus:ring-green-500 focus:border-green-500 bg-gray-100" readonly>
+                        </div>
+                        <div class="bg-green-100 p-4 rounded-lg shadow">
+                            <label for="wallet-cash" class="block text-sm font-medium text-green-800">Wallet Cash (₹)</label>
+                            <input type="number" id="wallet-cash" placeholder="0.00" class="w-full mt-1 p-2 rounded border border-green-300 focus:ring-green-500 focus:border-green-500 bg-gray-100" readonly>
+                        </div>
+                        <div class="bg-yellow-100 p-4 rounded-lg shadow text-yellow-900">
+                            <div class="flex justify-between items-center">
+                                <label for="spending-filter" class="text-sm font-medium">Total Spending</label>
+                                <select id="spending-filter" class="text-xs p-1 rounded border border-yellow-300 bg-yellow-50 text-yellow-900 focus:ring-0 focus:border-yellow-400 focus:ring-yellow-400">
+                                    <option value="today">Today</option>
+                                    <option value="month">This Month</option>
+                                    <option value="year">This Year</option>
+                                    <option value="all" selected>All Time</option>
+                                </select>
+                            </div>
+                            <div id="total-spending" class="text-2xl font-bold mt-1">₹0.00</div>
+                        </div>
+                        <div class="bg-blue-100 p-4 rounded-lg shadow text-blue-900">
+                            <div class="text-sm font-medium">Remaining Balance</div>
+                            <div id="remaining-balance" class="text-2xl font-bold mt-1">₹0.00</div>
+                        </div>
+                    </div>
+
+                    
+                    <!-- Money Management Forms -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        
+                        <!-- Deposit Form -->
+                        <form id="deposit-form" class="p-4 bg-gray-50 rounded-lg shadow-inner">
+                            <h4 class="text-lg font-semibold text-green-900 mb-2">Add Money to Bank</h4>
+                            <div class="flex gap-2">
+                                <input type="number" id="deposit-amount" placeholder="Amount (₹)" min="0.01" step="0.01" class="flex-grow p-2 rounded border border-gray-300" required>
+                                <button type="submit" class="bg-blue-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-blue-700 transition-colors">Deposit</button>
+                            </div>
+                        </form>
+
+                        
+                        <!-- Withdraw Form -->
+                        <form id="withdraw-form" class="p-4 bg-gray-50 rounded-lg shadow-inner">
+                            <h4 class="text-lg font-semibold text-green-900 mb-2">Withdraw to Wallet</h4>
+                            <div class="flex gap-2">
+                                <input type="number" id="withdraw-amount" placeholder="Amount (₹)" min="0.01" step="0.01" class="flex-grow p-2 rounded border border-gray-300" required>
+                                <button type="submit" class="bg-yellow-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-yellow-700 transition-colors">Withdraw</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    
+                    <!-- Add Transaction Form -->
+                    <form id="transaction-form" class="mb-6 p-4 bg-gray-50 rounded-lg shadow-inner">
+                        <h3 class="text-lg font-semibold text-green-900 mb-3">Add New Transaction</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                            <input type="date" id="trans-date" class="p-2 rounded border border-gray-300" required>
+                            <input type="text" id="trans-item" placeholder="What did you buy?" class="p-2 rounded border border-gray-300" required>
+                            <select id="trans-category" class="p-2 rounded border border-gray-300">
+                                <option value="Groceries">Groceries</option>
+                                <option value="Rent/Mortgage">Rent/Mortgage</option>
+                                <option value="Utilities">Utilities</option>
+                                <option value="Dining Out">Dining Out</option>
+                                <option value="Transport">Transport</option>
+                                <option value="Entertainment">Entertainment</option>
+                                <option value="Health">Health</option>
+                                <option value="Drinks">Drinks</option>
+                                <option value="Subscriptions">Subscriptions</option>
+                                <option value="Other">Other</option>
+                            </select>
+                            <input type="number" id="trans-amount" placeholder="Amount (₹)" min="0.01" step="0.01" class="p-2 rounded border border-gray-300" required>
+                            <select id="trans-payment-method" class="p-2 rounded border border-gray-300">
+                                <option value="Bank">Bank</option>
+                                <option value="Wallet">Wallet</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="mt-4 w-full md:w-auto bg-green-600 text-white py-2 px-6 rounded-lg font-semibold hover:bg-green-700 transition-colors">
+                            Add Entry
+                        </button>
+                    </form>
+
+                    
+                    <!-- Recent Transactions List -->
+                    <h3 class="text-lg font-semibold text-green-900 mb-3">Recent Transactions</h3>
+                    <div class="max-h-[400px] overflow-y-auto rounded-lg shadow border border-green-200">
+                        <table class="sheet-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Item</th>
+                                    <th>Category</th>
+                                    <th>Amount</th>
+                                    <th>Method</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transaction-list">
+                                <!-- JS will populate this -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Analysis Tab -->
+                <div id="analysis" class="tab-content hidden">
+                    <h3 class="text-xl font-semibold text-green-900 mb-4">Spending Analysis</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Bar Chart Analysis -->
+                        <div class="p-4 bg-green-50 rounded-lg shadow-inner">
+                            <h4 class="text-lg font-semibold text-green-800 mb-4">By Category (Bars)</h4>
+                            <div id="no-analysis" class="text-gray-500 text-center hidden">No spending data to analyze.</div>
+                            <div id="analysis-content">
+                                <!-- JS will populate this -->
+                            </div>
+                        </div>
+                        <!-- Doughnut Chart Analysis -->
+                        <div class="p-4 bg-green-50 rounded-lg shadow-inner">
+                             <h4 class="text-lg font-semibold text-green-800 mb-2">By Category (Chart)</h4>
+                             <div id="doughnut-chart-container">
+                                 <div id="doughnut-chart"></div>
+                             </div>
+                             <div id="chart-legend">
+                                 <!-- JS will populate this -->
+                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Buy List Tab -->
+                <div id="buylist" class="tab-content hidden">
+                    <h3 class="text-xl font-semibold text-green-900 mb-4">Shopping "Buy" List</h3>
+                    <form id="buylist-form" class="mb-4 p-4 bg-gray-50 rounded-lg shadow-inner flex gap-2">
+                        <input type="text" id="buylist-item" placeholder="Add new item to list..." class="flex-grow p-2 rounded border border-gray-300" required>
+                        <button type="submit" class="bg-green-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-green-700 transition-colors">Add</button>
+                    </form>
+                    <div id="buylist-items" class="space-y-2 max-h-[500px] overflow-y-auto p-2">
+                        <!-- JS will populate this -->
+                    </div>
+                </div>
+
+                <!-- Loan Tracker Tab -->
+                <div id="loantracker" class="tab-content hidden">
+                    <h3 class="text-xl font-semibold text-green-900 mb-4">Loan Tracker</h3>
+                    <div class="p-4 bg-green-50 rounded-lg shadow-inner">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label for="total-loan" class="block text-sm font-medium text-green-800">Total Loan Amount (₹)</label>
+                                <input type="number" id="total-loan" placeholder="0.00" class="w-full mt-1 p-2 rounded border border-green-300 focus:ring-green-500 focus:border-green-500">
+                            </div>
+                            <div>
+                                <label for="paid-loan" class="block text-sm font-medium text-green-800">Amount Paid (₹)</label>
+                                <input type="number" id="paid-loan" placeholder="0.00" class="w-full mt-1 p-2 rounded border border-green-300 focus:ring-green-500 focus:border-green-500">
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <div class="flex justify-between text-sm font-medium text-green-800 mb-1">
+                                <span>Progress</span>
+                                <span id="loan-percentage">0.00% Paid</span>
+                            </div>
+                            <div class="progress-bar-bg w-full">
+                                <div id="loan-progress-bar" class="progress-bar" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                        <div id="remaining-loan" class="text-center font-semibold text-lg text-green-900">
+                            Remaining: ₹0.00
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Daily View Tab -->
+                <div id="dailyview" class="tab-content hidden">
+                    <h3 class="text-xl font-semibold text-green-900 mb-4">Daily Spending View</h3>
+                    <div class="p-4 bg-green-50 rounded-lg shadow-inner">
+                        <div class="mb-4">
+                            <label for="daily-view-date" class="block text-sm font-medium text-green-800">Select Date:</label>
+                            <input type="date" id="daily-view-date" class="mt-1 p-2 rounded border border-gray-300">
+                        </div>
+                        <div class="max-h-[400px] overflow-y-auto rounded-lg shadow border border-green-200">
+                            <table class="sheet-table">
+                                <thead>
+                                    <tr>
+                                        <th>Item</th>
+                                        <th>Category</th>
+                                        <th>Amount</th>
+                                        <th>Method</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="daily-spending-list">
+                                    <!-- JS will populate this -->
+                                </tbody>
+                                <tfoot>
+                                    <tr class="bg-green-100">
+                                        <td colspan="2" class="text-right font-bold text-green-800">Total:</td>
+                                        <td id="daily-total" colspan="2" class="font-bold text-lg text-red-700">₹0.00</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Monthly Bills Tab -->
+                <div id="monthlybills" class="tab-content hidden">
+                    <h3 class="text-xl font-semibold text-green-900 mb-4">Monthly Recurring Bills</h3>
+                    
+                    <form id="monthly-bill-form" class="mb-6 p-4 bg-gray-50 rounded-lg shadow-inner">
+                        <h4 class="text-lg font-semibold text-green-900 mb-3">Add New Bill</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <input type="text" id="bill-name" placeholder="Bill Name (e.g., Netflix)" class="p-2 rounded border border-gray-300 md:col-span-2" required>
+                            <input type="number" id="bill-amount" placeholder="Amount (₹)" min="0.01" step="0.01" class="p-2 rounded border border-gray-300" required>
+                            <input type="number" id="bill-due-date" placeholder="Due Day (1-31)" min="1" max="31" class="p-2 rounded border border-gray-300">
+                        </div>
+                        <button type="submit" class="mt-4 bg-green-600 text-white py-2 px-6 rounded-lg font-semibold hover:bg-green-700 transition-colors">
+                            Add Bill
+                        </button>
+                    </form>
+
+                    <div class="flex justify-between items-center mb-3">
+                        <h4 class="text-lg font-semibold text-green-900">Your Bills</h4>
+                        <button id="reset-paid-bills" class="text-xs bg-yellow-500 text-white py-1 px-3 rounded-md hover:bg-yellow-600">Reset Paid Status</button>
+                    </div>
+                    <div class="max-h-[400px] overflow-y-auto rounded-lg shadow border border-green-200">
+                        <table class="sheet-table">
+                            <thead>
+                                <tr>
+                                    <th>Paid?</th>
+                                    <th>Bill Name</th>
+                                    <th>Amount</th>
+                                    <th>Due Date</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="monthly-bills-list">
+                                <!-- JS will populate this -->
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-green-100">
+                                    <td colspan="2" class="text-right font-bold text-green-800">Total Monthly Cost:</td>
+                                    <td id="total-monthly-bills" colspan="3" class="font-bold text-lg text-red-700">₹0.00</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- All Transactions Tab -->
+                <div id="alltransactions" class="tab-content hidden">
+                    <h3 class="text-xl font-semibold text-green-900 mb-4">All Transactions</h3>
+                    
+                    <div class="p-4 bg-green-50 rounded-lg shadow-inner mb-4">
+                        <h4 class="text-lg font-semibold text-green-900 mb-3">Filters</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <input type="text" id="filter-search-item" placeholder="Search by item..." class="p-2 rounded border border-gray-300">
+                            <select id="filter-category" class="p-2 rounded border border-gray-300">
+                                <option value="">All Categories</option>
+                                <option value="Groceries">Groceries</option>
+                                <option value="Rent/Mortgage">Rent/Mortgage</option>
+                                <option value="Utilities">Utilities</option>
+                                <option value="Dining Out">Dining Out</option>
+                                <option value="Transport">Transport</option>
+                                <option value="Entertainment">Entertainment</option>
+                                <option value="Health">Health</option>
+                                <option value="Drinks">Drinks</option>
+                                <option value="Subscriptions">Subscriptions</option>
+                                <option value="Other">Other</option>
+                            </select>
+                            <select id="filter-payment-method" class="p-2 rounded border border-gray-300">
+                                <option value="">All Methods</option>
+                                <option value="Bank">Bank</option>
+                                <option value="Wallet">Wallet</option>
+                            </select>
+                            <input type="date" id="filter-date-start" class="p-2 rounded border border-gray-300">
+                        </div>
+                        <div class="mt-4 flex gap-2">
+                            <button id="apply-filters-btn" class="bg-green-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-green-700 transition-colors">Apply</button>
+                            <button id="clear-filters-btn" class="bg-gray-500 text-white py-2 px-4 rounded-lg font-semibold hover:bg-gray-600 transition-colors">Clear</button>
+                            <button id="download-csv-btn" class="bg-blue-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-blue-700 transition-colors ml-auto">Download CSV</button>
+                        </div>
+                    </div>
+
+                    <div class="max-h-[500px] overflow-y-auto rounded-lg shadow border border-green-200">
+                        <table class="sheet-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Item</th>
+                                    <th>Category</th>
+                                    <th>Amount</th>
+                                    <th>Method</th>
+                                </tr>
+                            </thead>
+                            <tbody id="all-transactions-list">
+                                <!-- JS will populate this -->
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-green-100">
+                                    <td colspan="3" class="text-right font-bold text-green-800">Filtered Total:</td>
+                                    <td id="all-transactions-total" colspan="2" class="font-bold text-lg text-red-700">₹0.00</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Reports Tab -->
+                <div id="reports" class="tab-content hidden">
+                    <h3 id="reports-title" class="text-xl font-semibold text-green-900 mb-4">Combined Report (Balance vs. Spending)</h3>
+                    
+                    <div class="p-4 bg-green-50 rounded-lg shadow-inner mb-6">
+                        <div class="h-[400px]">
+                            <canvas id="spending-line-chart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <h4 class="text-lg font-semibold text-green-900 mb-3">Report Data</h4>
+                    <div class="max-h-[400px] overflow-y-auto rounded-lg shadow border border-green-200">
+                        <table class="sheet-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Total Spent (₹)</th>
+                                    <th>Ending Balance (₹)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="spending-report-table">
+                                <!-- JS will populate this -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Settings & Data Tab -->
+                <div id="settings" class="tab-content hidden">
+                    <h3 class="text-xl font-semibold text-green-900 mb-4">Settings & Data Management</h3>
+                    
+                    <div class="p-4 bg-green-50 rounded-lg shadow-inner grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Export Card -->
+                        <div class="bg-white p-6 rounded-lg shadow border border-green-200">
+                            <h4 class="text-lg font-semibold text-green-800 mb-2">Export Data</h4>
+                            <p class="text-sm text-gray-600 mb-4">Save all your app data (transactions, bills, loans, etc.) to a JSON file on your computer as a backup.</p>
+                            <button id="export-data-btn" class="bg-blue-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-blue-700 transition-colors">
+                                Export All Data
+                            </button>
+                        </div>
+                        
+                        <!-- Import Card -->
+                        <div class="bg-white p-6 rounded-lg shadow border border-red-200">
+                            <h4 class="text-lg font-semibold text-red-800 mb-2">Import Data</h4>
+                            <p class="text-sm text-gray-600 mb-4">Load data from a previously exported JSON file. <strong class="text-red-700">Warning:</strong> This will overwrite all current data in the app.</p>
+                            <label class="bg-red-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-red-700 transition-colors cursor-pointer">
+                                Import and Overwrite Data
+                                <input type="file" id="import-data-input" class="hidden" accept=".json">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                
+                <!-- AI Chat Bot Tab -->
+                <div id="aichatbot" class="tab-content hidden">
+                    <h3 id="aichatbot-title" class="text-xl font-semibold text-green-900 mb-4">AI Chat Bot</h3>
+                    <!-- This div provides a container with a fixed height and relative positioning -->
+                    <div class="rounded-lg shadow-inner overflow-hidden h-[600px]" style="position: relative;">
+                        <!-- Spline Viewer as Background -->
+                        <spline-viewer url="https://prod.spline.design/D4E2uhSsc5TGRVv4/scene.splinecode" 
+                            style="position: absolute; inset: 0; z-index: 0; border-radius: 8px;"></spline-viewer> <!-- Removed opacity to make it full visibility -->
+                        
+                        <!-- Chat Interface as Foreground -->
+                        <!-- Made this more transparent (bg-green-50/40) -->
+                        <div class="flex flex-col h-full z-10 relative bg-green-50/40 backdrop-blur-sm rounded-lg overflow-hidden">
+                            <!-- Message Area -->
+                            <div id="chat-messages" class="flex-1 p-4 space-y-4 overflow-y-auto">
+                                <!-- Example Bot Message -->
+                                <div class="flex">
+                                    <div class="bg-white/90 p-3 rounded-lg shadow max-w-xs md:max-w-md"> <!-- Made messages slightly transparent too -->
+                                        <p class="text-sm text-green-900">Hello! I'm your AI assistant. How can I help you today?</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Input Area -->
+                            <div class="p-4 bg-white/90 backdrop-blur-sm border-t border-green-200">
+                                <div class="flex gap-2">
+                                    <input type="text" id="chat-input" placeholder="Type your message..." class="flex-grow p-2 rounded border border-green-300 focus:ring-green-500 focus:border-green-500">
+                                    <button id="chat-send-btn" class="bg-green-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-green-700 transition-colors">Send</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+            </main>
+        </div>
+    </div>
+
+    
+    <!-- Custom Alert Modal -->
+    <div id="custom-alert" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 opacity-0 -translate-y-10 pointer-events-none z-50">
+        <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-sm">
+            <h3 id="custom-alert-title" class="text-lg font-semibold text-gray-900">Message</h3>
+            <p id="custom-alert-message" class="text-sm text-gray-600 mt-2"></p>
+            <button id="custom-alert-close" class="mt-4 w-full bg-green-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-green-700 transition-colors">
+                OK
+            </button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- SDK Load Tracking ---
+            const bytezSdkScript = document.getElementById('bytez-sdk');
+            let bytezSdkLoaded = false;
+
+            if (bytezSdkScript) {
+                bytezSdkScript.onload = () => {
+                    console.log("Bytez.js SDK loaded successfully.");
+                    bytezSdkLoaded = true;
+                };
+                bytezSdkScript.onerror = () => {
+                    console.error("Bytez.js SDK FAILED to load from CDN.");
+                };
+            }
+            
+            // --- STATE ---
+            let state = {
+                bankBalance: 0, // This will be calculated, not stored
+                walletCash: 0, // This will be calculated, not stored
+                ledger: [], // Replaces transactions
+                buyList: [],
+                totalLoan: 0,
+                paidLoan: 0,
+                monthlyBills: []
+            };
+
+            // --- CATEGORY COLORS for Chart ---
+            const categoryColors = {
+                'Groceries': '#10b981',
+                'Rent/Mortgage': '#059669',
+                'Utilities': '#34d399',
+                'Dining Out': '#f59e0b',
+                'Transport': '#3b82f6',
+                'Entertainment': '#8b5cf6',
+                'Health': '#ec4899',
+                'Drinks': '#14b8a6',
+                'Subscriptions': '#6366f1',
+                'Other': '#6b7280'
+            };
+
+            // --- SELECTORS ---
+            const tabButtons = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+            const currentMonthEl = document.getElementById('current-month');
+            const bankBalanceEl = document.getElementById('bank-balance');
+            const walletCashEl = document.getElementById('wallet-cash');
+            const totalSpendingEl = document.getElementById('total-spending');
+            const spendingFilterEl = document.getElementById('spending-filter');
+            const remainingBalanceEl = document.getElementById('remaining-balance');
+            const transactionForm = document.getElementById('transaction-form');
+            const transDateEl = document.getElementById('trans-date');
+            const transItemEl = document.getElementById('trans-item');
+            const transCategoryEl = document.getElementById('trans-category');
+            const transAmountEl = document.getElementById('trans-amount');
+            const transPaymentMethodEl = document.getElementById('trans-payment-method');
+            const transactionListEl = document.getElementById('transaction-list');
+            const analysisContentEl = document.getElementById('analysis-content');
+            const noAnalysisEl = document.getElementById('no-analysis');
+            const buyListForm = document.getElementById('buylist-form');
+            const buyListItemEl = document.getElementById('buylist-item');
+            const buyListItemsEl = document.getElementById('buylist-items');
+            
+            // Money Management Selectors
+            const depositForm = document.getElementById('deposit-form');
+            const depositAmountEl = document.getElementById('deposit-amount');
+            const withdrawForm = document.getElementById('withdraw-form');
+            const withdrawAmountEl = document.getElementById('withdraw-amount');
+
+            // Custom Alert Selectors
+            const customAlert = document.getElementById('custom-alert');
+            const customAlertTitle = document.getElementById('custom-alert-title');
+            const customAlertMessage = document.getElementById('custom-alert-message');
+            const customAlertClose = document.getElementById('custom-alert-close');
+
+            // Settings & Data Selectors
+            const exportDataBtn = document.getElementById('export-data-btn');
+            const importDataInput = document.getElementById('import-data-input');
+
+            // Loan Tracker Selectors
+            const totalLoanEl = document.getElementById('total-loan');
+            const paidLoanEl = document.getElementById('paid-loan');
+            const loanPercentageEl = document.getElementById('loan-percentage');
+            const loanProgressBarEl = document.getElementById('loan-progress-bar');
+            const remainingLoanEl = document.getElementById('remaining-loan');
+            
+            // Daily View Selectors
+            const dailyViewDateEl = document.getElementById('daily-view-date');
+            const dailySpendingListEl = document.getElementById('daily-spending-list');
+            const dailyTotalEl = document.getElementById('daily-total');
+
+            // Doughnut Chart Selectors
+            const doughnutChartEl = document.getElementById('doughnut-chart');
+            const chartLegendEl = document.getElementById('chart-legend');
+
+            // Monthly Bills Selectors
+            const monthlyBillForm = document.getElementById('monthly-bill-form');
+            const billNameEl = document.getElementById('bill-name');
+            const billAmountEl = document.getElementById('bill-amount');
+            const billDueDateEl = document.getElementById('bill-due-date');
+            const monthlyBillsListEl = document.getElementById('monthly-bills-list');
+            const totalMonthlyBillsEl = document.getElementById('total-monthly-bills');
+            const resetPaidBillsBtn = document.getElementById('reset-paid-bills');
+
+            // All Transactions Tab Selectors
+            const allTransactionsListEl = document.getElementById('all-transactions-list');
+            const allTransactionsTotalEl = document.getElementById('all-transactions-total');
+            const applyFiltersBtn = document.getElementById('apply-filters-btn');
+            const clearFiltersBtn = document.getElementById('clear-filters-btn');
+            const downloadCsvBtn = document.getElementById('download-csv-btn');
+            const filterSearchItemEl = document.getElementById('filter-search-item');
+            const filterCategoryEl = document.getElementById('filter-category');
+            const filterPaymentMethodEl = document.getElementById('filter-payment-method');
+            const filterDateStartEl = document.getElementById('filter-date-start');
+
+            // Reports Tab Selectors
+            const spendingLineChartEl = document.getElementById('spending-line-chart');
+            const spendingReportTableEl = document.getElementById('spending-report-table');
+            const reportsTitleEl = document.getElementById('reports-title');
+            let spendingChartInstance = null; // To hold the chart object
+
+            // AI Chat Bot Selectors
+            const chatMessagesEl = document.getElementById('chat-messages');
+            const chatInputEl = document.getElementById('chat-input');
+            const chatSendBtn = document.getElementById('chat-send-btn');
+            let chatHistory = []; // To store conversation
+
+            // --- Bytez.js AI SDK Initialization ---
+            let bytezModel = null; // Will be initialized on first call
+            // --- End Bytez.js ---
+
+
+            // --- CUSTOM ALERT FUNCTION ---
+            function showAlert(title, message) {
+                if (customAlertTitle) customAlertTitle.textContent = title;
+                if (customAlertMessage) customAlertMessage.textContent = message;
+                if (customAlert) {
+                    customAlert.classList.remove('opacity-0', '-translate-y-10', 'pointer-events-none');
+                    customAlert.classList.add('opacity-100', 'translate-y-0');
+                }
+            }
+
+            if (customAlertClose) {
+                customAlertClose.addEventListener('click', () => {
+                    if (customAlert) {
+                        customAlert.classList.remove('opacity-100', 'translate-y-0');
+                        customAlert.classList.add('opacity-0', '-translate-y-10');
+                        // Use a timeout to ensure the transition finishes before hiding
+                        setTimeout(() => {
+                            customAlert.classList.add('pointer-events-none');
+                        }, 300);
+                    }
+                });
+            }
+
+            // --- FUNCTIONS ---
+
+            // Save state to localStorage
+            function saveData() {
+                // We don't save the calculated balances, just the ledger and other lists
+                const stateToSave = {
+                    ledger: state.ledger,
+                    buyList: state.buyList,
+                    totalLoan: state.totalLoan,
+                    paidLoan: state.paidLoan,
+                    monthlyBills: state.monthlyBills
+                };
+                localStorage.setItem('budgetSheetState', JSON.stringify(stateToSave));
+            }
+
+            // --- NEW: Import/Export Functions ---
+            function exportData() {
+                try {
+                    const stateToSave = {
+                        ledger: state.ledger,
+                        buyList: state.buyList,
+                        totalLoan: state.totalLoan,
+                        paidLoan: state.paidLoan,
+                        monthlyBills: state.monthlyBills
+                    };
+                    const dataStr = JSON.stringify(stateToSave, null, 2); // Pretty-print JSON
+                    const dataBlob = new Blob([dataStr], { type: 'application/json' });
+                    const url = URL.createObjectURL(dataBlob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'budget-sheet-data.json';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                } catch (error) {
+                    console.error("Error exporting data:", error);
+                    showAlert("Export Error", "Failed to export data.");
+                }
+            }
+            
+            function importData(event) {
+                const file = event.target.files[0];
+                if (!file) {
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const importedState = JSON.parse(e.target.result);
+                        
+                        // Basic validation of imported state
+                        if (!Array.isArray(importedState.ledger) ||
+                            !Array.isArray(importedState.buyList) ||
+                            !Array.isArray(importedState.monthlyBills) ||
+                            typeof importedState.totalLoan === 'undefined' ||
+                            typeof importedState.paidLoan === 'undefined') {
+                            throw new Error("Invalid or corrupted file format.");
+                        }
+                        
+                        // Overwrite state
+                        state.ledger = importedState.ledger || [];
+                        state.buyList = importedState.buyList || [];
+                        state.totalLoan = importedState.totalLoan || 0;
+                        state.paidLoan = importedState.paidLoan || 0;
+                        state.monthlyBills = importedState.monthlyBills || [];
+
+                        // Update everything and save
+                        updateApp(); 
+                        
+                        // Also update the loan inputs since they aren't part of updateApp()
+                        if (totalLoanEl) totalLoanEl.value = state.totalLoan || '';
+                        if (paidLoanEl) paidLoanEl.value = state.paidLoan || '';
+
+                        showAlert("Import Successful", "Your data has been loaded successfully.");
+
+                    } catch (error) {
+                        console.error("Error importing data:", error);
+                        showAlert("Import Error", `Failed to import data. Error: ${error.message}`);
+                    }
+                    // Reset file input to allow importing the same file again
+                    event.target.value = null;
+                };
+                reader.readAsText(file);
+            }
+            // --- End Import/Export Functions ---
+
+            // Load state from localStorage
+            function loadData() {
+                const savedState = localStorage.getItem('budgetSheetState');
+                if (savedState) {
+                    try {
+                        const loadedState = JSON.parse(savedState);
+                        
+                        // --- MIGRATION from old version ---
+                        // If 'transactions' (old format) exists, migrate it to 'ledger'
+                        if (loadedState.transactions && !loadedState.ledger) {
+                            state.ledger = loadedState.transactions.map(t => ({
+                                ...t,
+                                type: 'spend' // Add 'type' property
+                            }));
+                            // We don't copy over bankBalance/walletCash, we recalculate it
+                        } else {
+                             // Ensure ledger is always an array
+                            state.ledger = Array.isArray(loadedState.ledger) ? loadedState.ledger : [];
+                        }
+                        // --- End Migration ---
+
+                        // Ensure all parts of the state are arrays
+                        state.buyList = Array.isArray(loadedState.buyList) ? loadedState.buyList : [];
+                        state.totalLoan = loadedState.totalLoan || 0;
+                        state.paidLoan = loadedState.paidLoan || 0;
+                        state.monthlyBills = Array.isArray(loadedState.monthlyBills) ? loadedState.monthlyBills : [];
+                    
+                    } catch (e) {
+                        console.error("Error parsing localStorage data:", e);
+                        // If parsing fails, start with a fresh state
+                        state = {
+                            ledger: [],
+                            buyList: [],
+                            totalLoan: 0,
+                            paidLoan: 0,
+                            monthlyBills: []
+                        };
+                    }
+                }
+                // Set default dates
+                const today = new Date().toISOString().split('T')[0];
+                if (transDateEl) transDateEl.value = today;
+                if (dailyViewDateEl) dailyViewDateEl.value = today;
+            }
+
+            // --- NEW: Calculate balances from the ledger ---
+            function calculateBalances() {
+                let bank = 0;
+                let wallet = 0;
+
+                // Sort ledger by date to get correct historical progression
+                const sortedLedger = [...state.ledger].sort((a, b) => {
+                    const dateA = new Date(a.date).getTime();
+                    const dateB = new Date(b.date).getTime();
+                    // If dates are same, use ID (timestamp) to sort
+                    return dateA === dateB ? a.id - b.id : dateA - bB;
+                });
+
+
+                sortedLedger.forEach(item => {
+                    const amount = parseFloat(item.amount) || 0; // Ensure it's a number
+                    switch (item.type) {
+                        case 'deposit':
+                            bank += amount;
+                            break;
+                        case 'withdraw':
+                            bank -= amount;
+                            wallet += amount;
+                            break;
+                        case 'spend':
+                            if (item.paymentMethod === 'Bank') {
+                                bank -= amount;
+                            } else if (item.paymentMethod === 'Wallet') {
+                                wallet -= amount;
+                            }
+                            break;
+                    }
+                });
+
+                return { bankBalance: bank, walletCash: wallet };
+            }
+
+            // Update all calculations and DOM elements
+            function updateApp() {
+                // --- NEW: Calculate balances first ---
+                const { bankBalance, walletCash } = calculateBalances();
+                state.bankBalance = bankBalance;
+                state.walletCash = walletCash;
+                // --- End New ---
+
+                updateSummary();
+                renderTransactions();
+                renderAnalysis();
+                renderDoughnutChart();
+                renderBuyList();
+                renderLoanTracker();
+                renderDailyView(); // Re-render daily view in case new transactions were added
+                renderMonthlyBills();
+                renderAllTransactions(); // Render the new all-transactions list
+                renderSpendingReport(); // Render the new report
+                saveData();
+            }
+
+            // Update summary cards
+            function updateSummary() {
+                // Set the readonly input values from state
+                if (bankBalanceEl) bankBalanceEl.value = state.bankBalance.toFixed(2);
+                if (walletCashEl) walletCashEl.value = state.walletCash.toFixed(2);
+
+                if (!spendingFilterEl || !totalSpendingEl || !remainingBalanceEl) return; // Safety check
+
+                const filterPeriod = spendingFilterEl.value;
+                const now = new Date();
+                const todayStr = now.toISOString().split('T')[0];
+                const currentMonth = now.getMonth();
+                const currentYear = now.getFullYear();
+
+                let filteredTransactions;
+                
+                // Get only spending transactions for this calculation
+                const spendingTransactions = state.ledger.filter(t => t.type === 'spend');
+
+                if (filterPeriod === 'today') {
+                    filteredTransactions = spendingTransactions.filter(t => t.date === todayStr);
+                } else if (filterPeriod === 'month') {
+                    filteredTransactions = spendingTransactions.filter(t => {
+                        const transDate = new Date(t.date); // Assumes t.date is like 'YYYY-MM-DD'
+                        return transDate.getMonth() === currentMonth && transDate.getFullYear() === currentYear;
+                    });
+                } else if (filterPeriod === 'year') {
+                    filteredTransactions = spendingTransactions.filter(t => {
+                        const transDate = new Date(t.date);
+                        return transDate.getFullYear() === currentYear;
+                    });
+                } else { // 'all'
+                    filteredTransactions = spendingTransactions;
+                }
+
+                const filteredTotalSpending = filteredTransactions.reduce((sum, trans) => sum + trans.amount, 0);
+                
+                // Remaining balance is now just the sum of the balances
+                const remainingBalance = state.bankBalance + state.walletCash;
+
+                totalSpendingEl.textContent = `₹${filteredTotalSpending.toFixed(2)}`;
+                remainingBalanceEl.textContent = `₹${remainingBalance.toFixed(2)}`;
+                
+                if (remainingBalance < 0) {
+                    remainingBalanceEl.classList.remove('text-blue-900');
+                    remainingBalanceEl.parentElement.classList.remove('bg-blue-100');
+                    remainingBalanceEl.classList.add('text-red-900');
+                    remainingBalanceEl.parentElement.classList.add('bg-red-100');
+                } else {
+                    remainingBalanceEl.classList.add('text-blue-900');
+                    remainingBalanceEl.parentElement.classList.add('bg-blue-100');
+                    remainingBalanceEl.classList.remove('text-red-900');
+                    remainingBalanceEl.parentElement.classList.remove('bg-red-100');
+                }
+            }
+
+            // Render transactions in the "Tracker" tab list
+            function renderTransactions() {
+                if (!transactionListEl) return; // Safety check
+                // Show last 10 transactions on the main page
+                transactionListEl.innerHTML = '';
+
+                // Get only 'spend' items from the ledger
+                const spendingTransactions = state.ledger.filter(t => t.type === 'spend');
+
+                if (spendingTransactions.length === 0) {
+                    transactionListEl.innerHTML = '<tr><td colspan="6" class="text-center text-gray-500 py-4">No transactions added yet.</td></tr>';
+                    return;
+                }
+                const recentTransactions = [...spendingTransactions].sort((a, b) => b.id - a.id).slice(0, 10);
+                recentTransactions.forEach(trans => {
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-green-100';
+                    row.innerHTML = `
+                        <td class="text-sm">${trans.date}</td>
+                        <td class="text-sm">${trans.item}</td>
+                        <td class="text-sm">${trans.category}</td>
+                        <td class="font-medium text-red-600">₹${trans.amount.toFixed(2)}</td>
+                        <td class="text-sm">${trans.paymentMethod}</td>
+                        <td>
+                            <button class="text-red-600 hover:text-red-800 text-xs font-medium delete-trans-btn" data-id="${trans.id}">Delete</button>
+                        </td>
+                    `;
+                    transactionListEl.appendChild(row);
+                });
+            }
+
+            // Render spending analysis bars
+            function renderAnalysis() {
+                if (!analysisContentEl || !noAnalysisEl) return; // Safety check
+                const spendingTransactions = state.ledger.filter(t => t.type === 'spend');
+                if (spendingTransactions.length === 0) {
+                    noAnalysisEl.classList.remove('hidden');
+                    analysisContentEl.classList.add('hidden');
+                    return;
+                }
+                
+                noAnalysisEl.classList.add('hidden');
+                analysisContentEl.classList.remove('hidden');
+
+                const categorySpending = spendingTransactions.reduce((acc, trans) => {
+                    acc[trans.category] = (acc[trans.category] || 0) + trans.amount;
+                    return acc;
+                }, {});
+
+                const totalSpending = Object.values(categorySpending).reduce((sum, amount) => sum + amount, 0);
+                if (totalSpending === 0) return; // Avoid division by zero
+
+                analysisContentEl.innerHTML = ''; // Clear old content
+                const sortedCategories = Object.entries(categorySpending).sort((a, b) => b[1] - a[1]);
+
+                sortedCategories.forEach(([category, amount]) => {
+                    const percentage = (amount / totalSpending) * 100;
+                    const color = categoryColors[category] || '#6b7280'; // Get color or default
+
+                    const barEl = document.createElement('div');
+                    barEl.className = 'mb-4';
+                    barEl.innerHTML = `
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm font-medium text-green-800">${category}</span>
+                            <span class="text-sm font-medium text-green-800">₹${amount.toFixed(2)}</span>
+                        </div>
+                        <div class="w-full bg-green-200 rounded-full h-2.5">
+                            <div class="analysis-bar h-2.5 rounded-full" 
+                                 style="width: ${percentage}%; background-color: ${color};"
+                            ></div>
+                        </div>
+                    `;
+                    analysisContentEl.appendChild(barEl);
+                });
+            }
+
+            // Render the CSS-based doughnut chart
+            function renderDoughnutChart() {
+                if (!doughnutChartEl || !chartLegendEl) return; // Safety check
+                const spendingTransactions = state.ledger.filter(t => t.type === 'spend');
+                if (spendingTransactions.length === 0) {
+                    doughnutChartEl.style.background = 'conic-gradient(from 0deg, #d1fae5 0% 100%)';
+                    chartLegendEl.innerHTML = '';
+                    return;
+                }
+
+                const categorySpending = spendingTransactions.reduce((acc, trans) => {
+                    acc[trans.category] = (acc[trans.category] || 0) + trans.amount;
+                    return acc;
+                }, {});
+
+                const totalSpending = Object.values(categorySpending).reduce((sum, amount) => sum + amount, 0);
+                if (totalSpending === 0) return;
+
+                const sortedCategories = Object.entries(categorySpending).sort((a, b) => b[1] - a[1]);
+
+                let gradientString = 'conic-gradient(from 0deg, ';
+                let legendString = '';
+                let currentPercentage = 0;
+
+                sortedCategories.forEach(([category, amount]) => {
+                    const percentage = (amount / totalSpending) * 100;
+                    const color = categoryColors[category] || '#6b7280';
+
+                    gradientString += `${color} ${currentPercentage}% ${currentPercentage + percentage}%, `;
+                    
+                    legendString += `
+                        <div class="legend-item">
+                            <div class="legend-color" style="background-color: ${color};"></div>
+                            <span>${category} (${percentage.toFixed(1)}%)</span>
+                        </div>
+                    `;
+                    
+                    currentPercentage += percentage;
+                });
+
+                // Remove trailing comma and space
+                gradientString = gradientString.slice(0, -2);
+                gradientString += ')';
+
+                doughnutChartEl.style.background = gradientString;
+                chartLegendEl.innerHTML = legendString;
+            }
+
+
+            // Render the "Buy List"
+            function renderBuyList() {
+                if (!buyListItemsEl) return; // Safety check
+                buyListItemsEl.innerHTML = ''; // Clear list
+                if (state.buyList.length === 0) {
+                    buyListItemsEl.innerHTML = '<p class="text-gray-500 text-center">No items in your buy list.</p>';
+                    return;
+                }
+
+                const sortedList = [...state.buyList].sort((a, b) => a.checked - b.checked);
+
+                sortedList.forEach(item => {
+                    const itemEl = document.createElement('div');
+                    itemEl.className = 'flex items-center justify-between p-2 bg-green-50 rounded-lg';
+                    itemEl.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <input type="checkbox" class="buylist-checkbox h-5 w-5 text-green-600 focus:ring-green-500 border-gray-300 rounded" data-id="${item.id}" ${item.checked ? 'checked' : ''}>
+                            <span class="text-sm ${item.checked ? 'text-gray-400 line-through' : 'text-green-900'}">${item.text}</span>
+                        </div>
+                        <button class="text-red-500 hover:text-red-700 text-xs font-medium delete-buylist-btn" data-id="${item.id}">Remove</button>
+                    `;
+                    buyListItemsEl.appendChild(itemEl);
+                });
+            }
+
+            // Render Loan Tracker
+            function renderLoanTracker() {
+                if (!totalLoanEl || !paidLoanEl || !loanProgressBarEl || !loanPercentageEl || !remainingLoanEl) return; // Safety check
+                
+                // Get values from inputs, default to state, then to 0
+                const totalLoan = parseFloat(totalLoanEl.value) || state.totalLoan || 0;
+                const paidLoan = parseFloat(paidLoanEl.value) || state.paidLoan || 0;
+
+                // Update state
+                state.totalLoan = totalLoan;
+                state.paidLoan = paidLoan;
+
+                let percentage = 0;
+                let remaining = 0;
+
+                if (totalLoan > 0) {
+                    percentage = Math.min(Math.max((paidLoan / totalLoan) * 100, 0), 100);
+                    remaining = totalLoan - paidLoan;
+                }
+
+                loanProgressBarEl.style.width = `${percentage}%`;
+                loanPercentageEl.textContent = `${percentage.toFixed(2)}% Paid`;
+                remainingLoanEl.textContent = `Remaining: ₹${remaining.toFixed(2)}`;
+            }
+
+            // Render Daily View
+            function renderDailyView() {
+                if (!dailyViewDateEl || !dailySpendingListEl || !dailyTotalEl) return; // Safety check
+                const selectedDate = dailyViewDateEl.value;
+                if (!selectedDate) return;
+
+                const dayTransactions = state.ledger.filter(t => t.type === 'spend' && t.date === selectedDate);
+
+                dailySpendingListEl.innerHTML = ''; // Clear list
+                let dayTotal = 0;
+
+                if (dayTransactions.length === 0) {
+                    dailySpendingListEl.innerHTML = '<tr><td colspan="4" class="text-center text-gray-500 py-4">No spending on this day.</td></tr>';
+                } else {
+                    dayTransactions.forEach(trans => {
+                        dayTotal += trans.amount;
+                        const row = document.createElement('tr');
+                        row.className = 'hover:bg-green-100';
+                        row.innerHTML = `
+                            <td>${trans.item}</td>
+                            <td>${trans.category}</td>
+                            <td class="font-medium text-red-600">₹${trans.amount.toFixed(2)}</td>
+                            <td>${trans.paymentMethod}</td>
+                        `;
+                        dailySpendingListEl.appendChild(row);
+                    });
+                }
+                dailyTotalEl.textContent = `₹${dayTotal.toFixed(2)}`;
+            }
+
+            // Render Monthly Bills
+            function renderMonthlyBills() {
+                if (!monthlyBillsListEl || !totalMonthlyBillsEl) return; // Safety check
+                monthlyBillsListEl.innerHTML = '';
+                let totalAmount = 0;
+                const today = new Date();
+                const currentDay = today.getDate();
+
+                if (state.monthlyBills.length === 0) {
+                    monthlyBillsListEl.innerHTML = '<tr><td colspan="5" class="text-center text-gray-500 py-4">No recurring bills added.</td></tr>';
+                    totalMonthlyBillsEl.textContent = '₹0.00';
+                    return;
+                }
+
+                // Sort by due date, then by name
+                const sortedBills = [...state.monthlyBills].sort((a, b) => {
+                    const aDate = a.dueDate || 99;
+                    const bDate = b.dueDate || 99;
+                    if (aDate !== bDate) return aDate - bDate;
+                    return a.name.localeCompare(b.name);
+                });
+
+                sortedBills.forEach(bill => {
+                    totalAmount += bill.amount;
+                    let rowClass = 'hover:bg-green-100';
+                    // Highlight if due soon and not paid
+                    if (bill.dueDate && !bill.paidThisMonth && (bill.dueDate - currentDay <= 3 && bill.dueDate - currentDay >= 0) ) {
+                        rowClass = 'bg-yellow-100 hover:bg-yellow-200'; // Due soon
+                    } else if (bill.dueDate && !bill.paidThisMonth && bill.dueDate < currentDay) {
+                        rowClass = 'bg-red-100 hover:bg-red-200'; // Overdue
+                    }
+
+
+                    const row = document.createElement('tr');
+row.className = rowClass;
+                    row.innerHTML = `
+                        <td class="w-16">
+                            <input type="checkbox" class="toggle-paid-bill-btn h-5 w-5 text-green-600 focus:ring-green-500 border-gray-300 rounded" data-id="${bill.id}" ${bill.paidThisMonth ? 'checked' : ''}>
+                        </td>
+                        <td class="text-sm ${bill.paidThisMonth ? 'text-gray-400 line-through' : ''}">${bill.name}</td>
+                        <td class="font-medium ${bill.paidThisMonth ? 'text-gray-400 line-through' : 'text-green-800'}">₹${bill.amount.toFixed(2)}</td>
+                        <td class="text-sm ${bill.paidThisMonth ? 'text-gray-400' : ''}">${bill.dueDate ? `Day ${bill.dueDate}` : 'N/A'}</td>
+                        <td>
+                            <button class="text-red-600 hover:text-red-800 text-xs font-medium delete-bill-btn" data-id="${bill.id}">Delete</button>
+                        </td>
+                    `;
+                    monthlyBillsListEl.appendChild(row);
+                });
+                totalMonthlyBillsEl.textContent = `₹${totalAmount.toFixed(2)}`;
+            }
+
+            // Render All Transactions (with filters)
+            function renderAllTransactions() {
+                if (!allTransactionsListEl || !filterSearchItemEl || !filterCategoryEl || !filterPaymentMethodEl || !filterDateStartEl || !allTransactionsTotalEl) return; // Safety check
+
+                const search = filterSearchItemEl.value.toLowerCase();
+                const category = filterCategoryEl.value;
+                const method = filterPaymentMethodEl.value;
+                const date = filterDateStartEl.value;
+
+                let filtered = state.ledger.filter(t => t.type === 'spend');
+
+                if (search) {
+                    filtered = filtered.filter(t => t.item.toLowerCase().includes(search));
+                }
+                if (category) {
+                    filtered = filtered.filter(t => t.category === category);
+                }
+                if (method) {
+                    filtered = filtered.filter(t => t.paymentMethod === method);
+                }
+                if (date) {
+                    filtered = filtered.filter(t => t.date === date);
+                }
+
+                allTransactionsListEl.innerHTML = '';
+                let filteredTotal = 0;
+
+                if (filtered.length === 0) {
+                    allTransactionsListEl.innerHTML = '<tr><td colspan="5" class="text-center text-gray-500 py-4">No transactions match your filters.</td></tr>';
+                } else {
+                    // Sort by newest first
+                    filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
+                    
+                    filtered.forEach(trans => {
+                        filteredTotal += trans.amount;
+                        const row = document.createElement('tr');
+                        row.className = 'hover:bg-green-100';
+                        row.innerHTML = `
+                            <td class="text-sm">${trans.date}</td>
+                            <td class="text-sm">${trans.item}</td>
+                            <td class="text-sm">${trans.category}</td>
+                            <td class="font-medium text-red-600">₹${trans.amount.toFixed(2)}</td>
+                            <td class="text-sm">${trans.paymentMethod}</td>
+                        `;
+                        allTransactionsListEl.appendChild(row);
+                    });
+                }
+                allTransactionsTotalEl.textContent = `₹${filteredTotal.toFixed(2)}`;
+            }
+
+            // Download CSV
+            function downloadCSV() {
+                const transactionsToExport = state.ledger.filter(t => t.type === 'spend').sort((a, b) => new Date(b.date) - new Date(a.date));
+                if (transactionsToExport.length === 0) {
+                    showAlert('No Data', 'There are no transactions to download.');
+                    return;
+                }
+
+                let csvContent = "data:text/csv;charset=utf-8,";
+                csvContent += "Date,Item,Category,Amount,PaymentMethod\n"; // Header row
+
+                transactionsToExport.forEach(trans => {
+                    // Handle commas in item names by wrapping in quotes
+                    const item = `"${trans.item.replace(/"/g, '""')}"`; 
+                    const row = [trans.date, item, trans.category, trans.amount.toFixed(2), trans.paymentMethod].join(",");
+                    csvContent += row + "\n";
+                });
+
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", "budget_transactions.csv");
+                document.body.appendChild(link); // Required for Firefox
+                link.click();
+                document.body.removeChild(link);
+            }
+
+            // --- AI CHATBOT FUNCTIONS ---
+
+            // Displays a message in the chat window
+            function displayChatMessage(message, sender) {
+                if (!chatMessagesEl) return;
+                // Remove any loading indicator
+                const loadingEl = document.getElementById('chat-loading');
+                if (loadingEl) {
+                    loadingEl.remove();
+                }
+
+                const messageEl = document.createElement('div');
+                messageEl.classList.add('flex');
+                
+                let content = '';
+                if (sender === 'user') {
+                    messageEl.classList.add('justify-end');
+                    content = `
+                        <div class="bg-green-100/90 p-3 rounded-lg shadow max-w-xs md:max-w-md"> <!-- Made user message transparent -->
+                            <p class="text-sm text-green-900">${message}</p>
+                        </div>
+                    `;
+                } else { // 'bot'
+                    // A simple markdown-to-HTML converter
+                    let htmlMessage = message
+                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') // Bold
+                        .replace(/\*(.*?)\*/g, '<em>$1</em>')       // Italics
+                        .replace(/\n/g, '<br>');                   // Newlines
+
+                    content = `
+                        <div class="bg-white/90 p-3 rounded-lg shadow max-w-xs md:max-w-md"> <!-- Made bot message transparent -->
+                            <p class="text-sm text-green-900">${htmlMessage}</p>
+                        </div>
+                    `;
+                }
+                
+                messageEl.innerHTML = content;
+                chatMessagesEl.appendChild(messageEl);
+                // Scroll to the bottom
+                chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+            }
+
+            // Shows a loading indicator
+            function showChatLoading() {
+                if (!chatMessagesEl) return;
+                const loadingEl = document.createElement('div');
+                loadingEl.id = 'chat-loading';
+                loadingEl.classList.add('flex');
+                loadingEl.innerHTML = `
+                    <div class="bg-white/90 p-3 rounded-lg shadow">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse" style="animation-delay: 0s;"></div>
+                            <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse" style="animation-delay: 0.2s;"></div>
+                            <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse" style="animation-delay: 0.4s;"></div>
+                        </div>
+                    </div>
+                `;
+                chatMessagesEl.appendChild(loadingEl);
+                chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+            }
+
+            // Calls the Bytez.js API (Replaces callGeminiApi)
+            async function callBytezApi(prompt) {
+                
+                // --- NEW: Check if SDK script has loaded ---
+                if (!bytezSdkLoaded) {
+                    console.error("Bytez.js SDK is not loaded yet.");
+                    return "Sorry, the AI Chat SDK is still loading. Please try again in a moment.";
+                }
+                
+                // --- NEW: Initialize Bytez.js on first call ---
+                if (!bytezModel) {
+                    try {
+                        // FIX: Use the 'bytez' (lowercase) global variable
+                        if (typeof bytez !== 'undefined' && bytez.Bytez) {
+                            const sdk = new bytez.Bytez("5722d50f8134a019edd469e51dc45675");
+                            // choose Qwen3-4B-Instruct-2507
+                            bytezModel = sdk.model("Qwen/Qwen3-4B-Instruct-2507");
+                        } else {
+                            console.error("Bytez.js SDK (bytez.Bytez class) not found, even after script load event.");
+                            console.log("Global 'bytez' object:", typeof bytez, bytez);
+                            return "Sorry, the AI Chat SDK failed to initialize. Please check the console.";
+                        }
+                    } catch (err) {
+                        console.error("Error initializing Bytez.js SDK:", err);
+                        return `Sorry, an error occurred while initializing the AI: ${err.message}`;
+                    }
+                }
+                // --- End new init block ---
+
+
+                // 1. Add new user prompt to our internal history (Gemini format)
+                chatHistory.push({ role: "user", parts: [{ text: prompt }] });
+
+                // 2. Convert our internal history to the Bytez-compatible format
+                const bytezMessages = chatHistory.map(msg => ({
+                    // Bytez uses 'assistant' for the model's role
+                    role: msg.role === 'model' ? 'assistant' : 'user', 
+                    content: msg.parts[0].text
+                }));
+
+                // 3. Send input to model
+                try {
+                    const { error, output } = await bytezModel.run(bytezMessages);
+
+                    if (error) {
+                        console.error("Bytez.js API Error:", error);
+                        // Remove the last user message from history if the call failed
+                        chatHistory.pop(); 
+                        return `Sorry, I ran into an error: ${error.message || 'Unknown error'}`;
+                    }
+
+                    if (output) {
+                        // Add bot's response to our internal history (Gemini format)
+                        chatHistory.push({ role: "model", parts: [{ text: output }] });
+                        return output;
+                    }
+                    
+                    return "Sorry, I received an empty response from the AI.";
+
+                } catch (err) {
+                    console.error("Error running Bytez model:", err);
+                    chatHistory.pop(); // Remove user msg on failure
+                    return `Sorry, a critical error occurred: ${err.message}`;
+                }
+            }
+
+
+            // Handle sending a chat message
+            async function handleChatSend() {
+                if(!chatInputEl) return;
+                const prompt = chatInputEl.value.trim();
+                if (!prompt) return;
+
+                displayChatMessage(prompt, 'user');
+                chatInputEl.value = '';
+                showChatLoading();
+
+                // --- MODIFIED ---
+                const botResponse = await callBytezApi(prompt);
+                // --- END MODIFIED ---
+                displayChatMessage(botResponse, 'bot');
+            }
+
+
+            // Render spending report (chart and table)
+            function renderSpendingReport() {
+                if (!spendingReportTableEl || !spendingLineChartEl) {
+                    // Check if Chart.js loaded
+                    if (typeof Chart === 'undefined') {
+                        console.error("Chart.js failed to load. Reports tab will not work.");
+                    }
+                    return; // Safety check
+                }
+                
+                // 1. Get all 'spend' transactions AND bank transactions
+                const bankLedger = state.ledger.filter(t => 
+                    t.type === 'deposit' || 
+                    t.type === 'withdraw' || 
+                    (t.type === 'spend' && t.paymentMethod === 'Bank')
+                );
+                const spendingTransactions = state.ledger.filter(t => t.type === 'spend');
+
+
+                const clearChart = () => {
+                    // Update table header for combined
+                    if(spendingReportTableEl) spendingReportTableEl.innerHTML = '<tr><td colspan="3" class="text-center text-gray-500 py-4">No data to report.</td></tr>';
+                    
+                    if (spendingReportTableEl) {
+                        const tableHead = spendingReportTableEl.parentElement.querySelector('thead tr');
+                        if (tableHead) {
+                            tableHead.innerHTML = `
+                                <th>Date</th>
+                                <th>Total Spent (₹)</th>
+                                <th>Ending Balance (₹)</th>
+                            `;
+                        }
+                    }
+                    // Update main title
+                    if (reportsTitleEl) {
+                        reportsTitleEl.textContent = 'Combined Report';
+                    }
+
+                    if (spendingChartInstance) {
+                        spendingChartInstance.destroy();
+                        spendingChartInstance = null;
+                    }
+                    if (spendingLineChartEl) {
+                        const ctx = spendingLineChartEl.getContext('2d');
+                        if (ctx) {
+                            ctx.clearRect(0, 0, spendingLineChartEl.width, spendingLineChartEl.height);
+                        }
+                    }
+                };
+
+                if (state.ledger.length === 0) {
+                    clearChart();
+                    return;
+                }
+                
+                // 2. Aggregate data by date
+                const dailyNetChange = bankLedger.reduce((acc, item) => {
+                    const date = item.date;
+                    let change = 0;
+                    if (item.type === 'deposit') {
+                        change = item.amount;
+                    } else if (item.type === 'withdraw' || item.type === 'spend') {
+                        change = -item.amount;
+                    }
+                    acc[date] = (acc[date] || 0) + change;
+                    return acc;
+                }, {});
+
+                const dailySpending = spendingTransactions.reduce((acc, item) => {
+                    const date = item.date;
+                    acc[date] = (acc[date] || 0) + item.amount;
+                    return acc;
+                }, {});
+
+
+                // 3. Get all dates from both datasets
+                const allDates = new Set([...Object.keys(dailyNetChange), ...Object.keys(dailySpending)]);
+                const sortedDates = [...allDates].sort((a, b) => new Date(a) - new Date(b));
+
+
+                if (sortedDates.length === 0) {
+                     clearChart();
+                     return;
+                }
+
+                // 4. Create full date range and chart data
+                const firstDate = new Date(sortedDates[0]);
+                const lastDate = new Date(sortedDates[sortedDates.length - 1]);
+                
+                let labels = [];
+                let balanceData = [];
+                let spendingData = [];
+                let tableData = [];
+                
+                // Anchor the bank balance at 0 the day before the first transaction
+                let anchorDate = new Date(firstDate);
+                anchorDate.setDate(anchorDate.getDate() - 1);
+                const anchorDateStr = anchorDate.toISOString().split('T')[0];
+                
+                labels.push(anchorDateStr);
+                balanceData.push(0); // Anchor balance at 0
+                spendingData.push(0); // Anchor spending at 0
+
+                let runningBalance = 0;
+                let currentDate = new Date(firstDate);
+
+                while (currentDate <= lastDate) {
+                    const dateStr = currentDate.toISOString().split('T')[0];
+                    labels.push(dateStr);
+                    
+                    const netChange = dailyNetChange[dateStr] || 0;
+                    const amountSpent = dailySpending[dateStr] || 0;
+                    
+                    runningBalance += netChange;
+                    
+                    balanceData.push(runningBalance);
+                    spendingData.push(amountSpent);
+
+                    // Only add to table if something happened
+                    if (netChange !== 0 || amountSpent !== 0) {
+                        tableData.push({ 
+                            date: dateStr, 
+                            spent: amountSpent,
+                            balance: runningBalance
+                        });
+                    }
+                    
+                    currentDate.setDate(currentDate.getDate() + 1);
+                }
+
+                // 5. Render the table (newest first)
+                if (spendingReportTableEl) {
+                    const tableHead = spendingReportTableEl.parentElement.querySelector('thead tr');
+                    if (tableHead) {
+                        tableHead.innerHTML = `
+                            <th>Date</th>
+                            <th>Total Spent (₹)</th>
+                            <th>Ending Balance (₹)</th>
+                        `;
+                    }
+                    spendingReportTableEl.innerHTML = '';
+                    if (tableData.length === 0) {
+                        spendingReportTableEl.innerHTML = '<tr><td colspan="3" class="text-center text-gray-500 py-4">No data to report.</td></tr>';
+                    } else {
+                        tableData.reverse().forEach(item => {
+                            const row = document.createElement('tr');
+                            row.className = 'hover:bg-green-100';
+                            row.innerHTML = `
+                                <td class="text-sm">${item.date}</td>
+                                <td class="font-medium text-red-600">
+                                    ₹${item.spent.toFixed(2)}
+                                </td>
+                                <td class="font-semibold text-green-900">
+                                    ₹${item.balance.toFixed(2)}
+                                </td>
+                            `;
+                            spendingReportTableEl.appendChild(row);
+                        });
+                    }
+                }
+                
+                // Update main title
+                if (reportsTitleEl) {
+                    reportsTitleEl.textContent = 'Combined Report';
+                }
+
+
+                // 6. Render the chart
+                if (spendingChartInstance) {
+                    spendingChartInstance.destroy(); // Destroy old chart
+                }
+                
+                // Safety check for Chart.js
+                if (typeof Chart === 'undefined') {
+                    console.error("Chart.js is not loaded. Cannot render chart.");
+                    if(spendingLineChartEl) spendingLineChartEl.parentElement.innerHTML = '<p class="text-red-500 text-center">Error: Chart.js library failed to load.</p>';
+                    return;
+                }
+
+
+                const ctx = spendingLineChartEl.getContext('2d');
+                if (!ctx) {
+                    console.error("Could not get 2D context for chart.");
+                    return;
+                }
+                
+                const gridColor = 'rgba(0, 0, 0, 0.05)';
+                const textColor = '#065f46'; // Dark green text
+
+                spendingChartInstance = new Chart(ctx, {
+                    type: 'bar', // Default type, will be overridden by datasets
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                type: 'line', // This is a line chart
+                                label: 'Bank Balance',
+                                data: balanceData,
+                                backgroundColor: 'rgba(16, 185, 129, 0.1)', // #10b981 with opacity
+                                borderColor: '#059669', // Darker green
+                                borderWidth: 2,
+                                pointBackgroundColor: '#059669',
+                                tension: 0.1, // Slight curve
+                                fill: true,
+                                yAxisID: 'y-balance' // Assign to 'y-balance' axis
+                            },
+                            {
+                                type: 'bar', // This is a bar chart
+                                label: 'Daily Spending',
+                                data: spendingData,
+                                backgroundColor: 'rgba(239, 68, 68, 0.7)', // #ef4444 (red-600) with opacity
+                                borderColor: '#dc2626', // red-700
+                                yAxisID: 'y-spending' // Assign to 'y-spending' axis
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { // Default y-axis (renamed to y-balance)
+                                type: 'linear',
+                                display: true,
+                                position: 'left',
+                                id: 'y-balance',
+                                grid: { color: gridColor },
+                                ticks: {
+                                    color: textColor,
+                                    callback: function(value) {
+                                        return '₹' + value;
+                                    }
+                                }
+                            },
+                            'y-spending': { // New y-axis for spending
+                                type: 'linear',
+                                display: true,
+                                position: 'right',
+                                id: 'y-spending',
+                                beginAtZero: true,
+                                grid: {
+                                    drawOnChartArea: false, // Only show grid for balance axis
+                                },
+                                ticks: {
+                                    color: textColor,
+                                    callback: function(value) {
+                                        return '₹' + value;
+                                    }
+                                }
+                            },
+                            x: {
+                                grid: { color: gridColor },
+                                ticks: {
+                                    color: textColor,
+                                    // Show fewer ticks if range is large
+                                    maxTicksLimit: labels.length > 30 ? 10 : 20
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                labels: { color: textColor }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        if (context.dataset.type === 'line') {
+                                            return `Balance: ₹${context.raw.toFixed(2)}`;
+                                        }
+                                        return `Spent: ₹${context.raw.toFixed(2)}`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+
+            // --- EVENT HANDLERS ---
+
+            // Tab switching
+            if (tabButtons) {
+                tabButtons.forEach(button => {
+                    button.addEventListener('click', () => {
+                        const targetTab = button.dataset.tab;
+
+                        // Update button active state
+                        tabButtons.forEach(btn => btn.classList.remove('active'));
+                        button.classList.add('active');
+
+                        // Show/hide content
+                        if (tabContents) {
+                            tabContents.forEach(content => {
+                                if (content.id === targetTab) {
+                                    content.classList.remove('hidden');
+                                    // Re-render chart when tab is shown (Chart.js needs this)
+                                    if (targetTab === 'reports' && spendingLineChartEl) {
+                                        renderSpendingReport();
+                                    }
+                                    // Re-render analysis charts when tab is shown
+                                    if (targetTab === 'analysis') {
+                                        renderAnalysis();
+                                        renderDoughnutChart();
+                                    }
+                                } else {
+                                    content.classList.add('hidden');
+
+                                }
+                            });
+                        }
+                    });
+                });
+            }
+
+            // Update summary on balance input change
+            if (spendingFilterEl) {
+                spendingFilterEl.addEventListener('change', updateApp);
+            }
+
+            // Handle Money Management Forms
+            if (depositForm) {
+                depositForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    if (!depositAmountEl) return;
+                    const amount = parseFloat(depositAmountEl.value);
+                    if (!amount || amount <= 0) {
+                        showAlert('Invalid Amount', 'Please enter a valid amount to deposit.');
+                        return;
+                    }
+                    
+                    // --- NEW: Add to ledger ---
+                    const today = new Date().toISOString().split('T')[0];
+                    state.ledger.push({
+                        id: Date.now().toString(),
+                        type: 'deposit',
+                        date: today,
+                        amount: amount
+                    });
+                    // --- End New ---
+                    
+                    depositAmountEl.value = ''; // Clear input
+                    updateApp(); // Update UI and save
+                });
+            }
+
+            if (withdrawForm) {
+                withdrawForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    if (!withdrawAmountEl) return;
+                    const amount = parseFloat(withdrawAmountEl.value);
+                    if (!amount || amount <= 0) {
+                        showAlert('Invalid Amount', 'Please enter a valid amount to withdraw.');
+                        return;
+                    }
+                    
+                    if (amount > state.bankBalance) {
+                        showAlert('Insufficient Funds', 'You do not have enough money in your bank to withdraw that amount.');
+                        return;
+                    }
+
+                    // --- NEW: Add to ledger ---
+                    const today = new Date().toISOString().split('T')[0];
+                    state.ledger.push({
+                        id: Date.now().toString(),
+                        type: 'withdraw',
+                        date: today,
+                        amount: amount
+                    });
+                    // --- End New ---
+                    
+                    withdrawAmountEl.value = ''; // Clear input
+                    updateApp(); // Update UI and save
+                });
+            }
+
+
+            // Handle transaction form submission
+            if (transactionForm) {
+                transactionForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    if (!transDateEl || !transItemEl || !transAmountEl) return; // Safety check
+                    const date = transDateEl.value;
+                    const item = transItemEl.value;
+                    const category = transCategoryEl.value;
+                    const amount = parseFloat(transAmountEl.value);
+                    const paymentMethod = transPaymentMethodEl.value;
+
+                    if (!date || !item || !amount) {
+                        showAlert('Missing Info', 'Please fill in the date, item, and amount.');
+                        return;
+                    }
+
+                    // Check for sufficient funds *before* adding to ledger
+                    if (paymentMethod === 'Bank') {
+                        if (amount > state.bankBalance) {
+                            showAlert('Insufficient Funds', 'You do not have enough money in your bank for this transaction.');
+                            return;
+                        }
+                    } else if (paymentMethod === 'Wallet') {
+                        if (amount > state.walletCash) {
+                            showAlert('Insufficient Funds', 'You do not have enough money in your wallet for this transaction.');
+                            return;
+                        }
+                    }
+                    
+                    const newTransaction = {
+                        id: Date.now().toString(),
+                        type: 'spend', // Set type to 'spend'
+                        date,
+                        item,
+                        category,
+                        amount,
+                        paymentMethod
+                    };
+
+                    state.ledger.push(newTransaction);
+                    
+                    // Clear form
+                    transItemEl.value = '';
+                    transAmountEl.value = '';
+                    if (transCategoryEl) transCategoryEl.value = 'Groceries'; // Reset to default
+                    if (transPaymentMethodEl) transPaymentMethodEl.value = 'Bank';
+                    transItemEl.focus();
+
+                    updateApp();
+                });
+            }
+
+            // Handle transaction deletion
+            if (transactionListEl) {
+                transactionListEl.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('delete-trans-btn')) {
+                        const id = e.target.dataset.id;
+                        // Find and remove the item from the ledger
+                        state.ledger = state.ledger.filter(item => item.id !== id);
+                        updateApp();
+                    }
+                });
+            }
+
+            // Handle buylist form submission
+            if (buyListForm) {
+                buyListForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    if (!buyListItemEl) return;
+                    const itemText = buyListItemEl.value.trim();
+                    if (itemText) {
+                        const newItem = {
+                            id: Date.now().toString(),
+                            text: itemText,
+                            checked: false
+                        };
+                        state.buyList.push(newItem);
+                        buyListItemEl.value = '';
+                        updateApp();
+                    }
+                });
+            }
+
+            // Handle buylist item interaction (check/delete)
+            if (buyListItemsEl) {
+                buyListItemsEl.addEventListener('click', (e) => {
+                    const id = e.target.dataset.id;
+                    if (!id) return;
+
+                    if (e.target.classList.contains('buylist-checkbox')) {
+                        const item = state.buyList.find(i => i.id === id);
+                        if (item) {
+                            item.checked = e.target.checked;
+                            updateApp(); // Save and re-render
+                        }
+                    }
+
+                    if (e.target.classList.contains('delete-buylist-btn')) {
+                        state.buyList = state.buyList.filter(i => i.id !== id);
+                        updateApp();
+                    }
+                });
+            }
+
+            // Loan tracker listeners
+            if (totalLoanEl) {
+                totalLoanEl.addEventListener('change', () => {
+                    renderLoanTracker();
+                    saveData();
+                });
+            }
+            if (paidLoanEl) {
+                paidLoanEl.addEventListener('change', () => {
+                    renderLoanTracker();
+                    saveData();
+                });
+            }
+
+            // Daily view listener
+            if (dailyViewDateEl) {
+                dailyViewDateEl.addEventListener('change', renderDailyView);
+            }
+
+            // Monthly Bills listeners
+            if (monthlyBillForm) {
+                monthlyBillForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    if (!billNameEl || !billAmountEl || !billDueDateEl) return;
+                    const name = billNameEl.value;
+                    const amount = parseFloat(billAmountEl.value);
+                    const dueDate = parseInt(billDueDateEl.value) || null;
+
+                    if (!name || !amount) {
+                        showAlert('Missing Info', 'Please fill in the bill name and amount.');
+                        return;
+                    }
+
+                    const newBill = {
+                        id: Date.now().toString(),
+                        name,
+                        amount,
+                        dueDate,
+                        paidThisMonth: false
+                    };
+
+                    state.monthlyBills.push(newBill);
+                    
+                    // Clear form
+                    billNameEl.value = '';
+                    billAmountEl.value = '';
+                    billDueDateEl.value = '';
+                    billNameEl.focus();
+
+                    updateApp();
+                });
+            }
+
+            if (monthlyBillsListEl) {
+                monthlyBillsListEl.addEventListener('click', (e) => {
+                    const id = e.target.dataset.id;
+                    if (!id) return;
+
+                    if (e.target.classList.contains('toggle-paid-bill-btn')) {
+                        const bill = state.monthlyBills.find(b => b.id === id);
+                        if (bill) {
+                            bill.paidThisMonth = e.target.checked;
+                            updateApp(); // Save and re-render
+                        }
+                    }
+
+                    if (e.target.classList.contains('delete-bill-btn')) {
+                        state.monthlyBills = state.monthlyBills.filter(b => b.id !== id);
+                        updateApp();
+                    }
+                });
+            }
+
+            if (resetPaidBillsBtn) {
+                resetPaidBillsBtn.addEventListener('click', () => {
+                    state.monthlyBills.forEach(bill => bill.paidThisMonth = false);
+                    updateApp();
+                });
+            }
+
+            // All Transactions listeners
+            if (applyFiltersBtn) {
+                applyFiltersBtn.addEventListener('click', renderAllTransactions);
+            }
+            
+            if (clearFiltersBtn) {
+                clearFiltersBtn.addEventListener('click', () => {
+                    if (filterSearchItemEl) filterSearchItemEl.value = '';
+                    if (filterCategoryEl) filterCategoryEl.value = '';
+                    if (filterPaymentMethodEl) filterPaymentMethodEl.value = '';
+                    if (filterDateStartEl) filterDateStartEl.value = '';
+                    renderAllTransactions();
+                });
+            }
+
+            if (downloadCsvBtn) {
+                downloadCsvBtn.addEventListener('click', downloadCSV);
+            }
+
+            // AI Chat Bot Listeners
+            if (chatSendBtn) {
+                chatSendBtn.addEventListener('click', handleChatSend);
+            }
+            if (chatInputEl) {
+                chatInputEl.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault(); // Prevent form submission
+                        handleChatSend();
+                    }
+                });
+            }
+
+            // Settings & Data Listeners
+            if (exportDataBtn) {
+                exportDataBtn.addEventListener('click', exportData);
+            }
+            if (importDataInput) {
+                importDataInput.addEventListener('change', importData);
+            }
+
+
+            // --- INITIALIZATION ---
+            function init() {
+                // Set current month in header
+                if (currentMonthEl) {
+                    currentMonthEl.textContent = new Date().toLocaleString('default', { month: 'long', year: 'numeric' });
+                }
+                
+                loadData();
+                
+                // Call updateApp first, which calculates all balances
+                updateApp();
+
+                // Then set the loan values (which are not auto-calculated)
+                if (totalLoanEl) {
+                    totalLoanEl.value = state.totalLoan || '';
+                }
+                if (paidLoanEl) {
+                    paidLoanEl.value = state.paidLoan || '';
+                }
+            }
+
+            init();
+        });
+    </script>
+</body>
+</html>
+
+
